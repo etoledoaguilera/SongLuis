@@ -77,6 +77,7 @@ input[type=range]{flex:1;accent-color:var(--a);height:32px}
  <div class="row" id="fchips" style="margin:10px 0"></div>
  <div class="row"><input type="text" id="nf" placeholder="Nueva carpeta (ej. Alabanza, Pop)" style="flex:1;width:auto" maxlength="30"><button class="b sm" onclick="addF()">＋ Carpeta</button></div>
  <div class="row" style="margin:10px 0"><button class="b sm" id="fv" onclick="favOnly=!favOnly;renderLib()">★ Solo favoritas</button><button class="b sm" id="so" onclick="sortAz=!sortAz;renderLib()">Orden: recientes</button></div>
+ <div class="row" style="margin:12px 0"><button class="b sm" onclick="expo()">⬇ Exportar</button><label class="b sm" style="cursor:pointer">⬆ Importar<input type="file" accept=".json,application/json" hidden onchange="impo(this.files[0]);this.value=''"></label></div>
  <div id="list"></div>
 </section>
 
@@ -131,6 +132,18 @@ function selF(k){fsel=k;renderLib()}
 function addF(){const n=$('nf').value.trim().replace(/["'<>&`]/g,'');if(!n)return toast('Escribe un nombre para la carpeta');if(folders.some(f=>f.toLowerCase()===n.toLowerCase()))return toast('Esa carpeta ya existe');folders.push(n);$('nf').value='';fsel=n;persist();renderLib();toast('Carpeta creada')}
 function delF(b){if(!b.dataset.s){b.dataset.s=1;b.textContent='¿Seguro? Las canciones se conservan';setTimeout(drawF,3000);return}songs.forEach(s=>{if(s.folder===fsel)s.folder=''});folders=folders.filter(f=>f!==fsel);fsel='*';persist();renderLib();toast('Carpeta eliminada')}
 function mv(id,f){songs.find(s=>s.id===id).folder=f;persist();renderLib();toast(f?'Movida a '+f:'Sin carpeta')}
+function expo(){try{const b=new Blob([JSON.stringify({app:'songflow',v:1,songs,folders},null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='songflow-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Biblioteca exportada ('+songs.length+' canciones)')}catch(e){toast('No se pudo exportar')}}
+async function impo(f){if(!f)return;if(!/\.json$/i.test(f.name)&&f.type!=='application/json')return toast('Elige un archivo .json de SONGFLOW');if(f.size>5e6)return toast('El archivo es demasiado grande');
+try{const d=JSON.parse(await f.text());if(d.app!=='songflow'||!Array.isArray(d.songs))throw 0;let add=0,skip=0;const cf=n=>String(n||'').trim().replace(/["'<>&`]/g,'').slice(0,30);
+d.songs.forEach(x=>{if(!x||typeof x.title!=='string'||typeof x.text!=='string')return;const t=x.title.trim()||'Sin título';
+ let fo=cf(x.folder);const ex=folders.find(k=>k.toLowerCase()===fo.toLowerCase());if(ex)fo=ex;
+ if(songs.some(s=>s.title===t&&s.text===x.text)){skip++;return}
+ let id=String(x.id||'').replace(/[^\w-]/g,'').slice(0,40)||'i'+Date.now()+'_'+add,title=t;
+ if(songs.some(s=>s.id===id)){id='i'+Date.now()+'_'+add;title=t+' (importada)'}
+ songs.push({id,title,text:x.text,folder:fo,fav:!!x.fav,ts:+x.ts||Date.now()});add++;
+ if(fo&&!folders.includes(fo))folders.push(fo)});
+(Array.isArray(d.folders)?d.folders:[]).forEach(n=>{n=cf(n);if(n&&!folders.some(k=>k.toLowerCase()===n.toLowerCase()))folders.push(n)});
+persist();renderLib();toast(add+' nuevas, '+skip+' repetidas omitidas')}catch(e){toast('Archivo no válido: no es una copia de SONGFLOW')}}
 function fav(id){const s=songs.find(x=>x.id===id);s.fav=!s.fav;persist();renderLib()}
 function del(id,b){if(delT[id]){songs=songs.filter(x=>x.id!==id);delete delT[id];persist();toast('Canción eliminada');renderLib()}else{delT[id]=1;b.textContent='¿Seguro?';setTimeout(()=>{delete delT[id];renderLib()},3000)}}
 /* ---------- importar ---------- */
